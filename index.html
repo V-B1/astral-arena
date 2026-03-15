@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Astral Arena</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { overflow: hidden; background: #000; font-family: 'Segoe UI', Arial, sans-serif; }
+    canvas#game-canvas { display: block; width: 100vw; height: 100vh; }
+
+    #ui-overlay {
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      pointer-events: none;
+    }
+
+    /* Health bars */
+    .health-bar-container {
+      position: absolute;
+      top: 20px;
+      width: 280px;
+      height: 28px;
+      background: rgba(0, 0, 0, 0.6);
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    #p1-health-container { left: 20px; }
+    #p2-health-container { right: 20px; }
+
+    .health-bar-fill {
+      height: 100%;
+      transition: width 0.2s ease;
+      border-radius: 2px;
+    }
+    #p1-health-fill { background: linear-gradient(180deg, #00ccff, #0066cc); width: 100%; }
+    #p2-health-fill { background: linear-gradient(180deg, #ff4444, #cc2200); width: 100%; }
+
+    .health-bar-label {
+      position: absolute;
+      top: 4px;
+      font-size: 14px;
+      font-weight: bold;
+      color: white;
+      text-shadow: 1px 1px 2px black;
+      z-index: 1;
+    }
+    #p1-health-container .health-bar-label { left: 8px; }
+    #p2-health-container .health-bar-label { right: 8px; }
+
+    @keyframes flash-health {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+    .health-low .health-bar-fill { animation: flash-health 0.5s infinite; }
+
+    /* Round score */
+    #round-score {
+      position: absolute;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 20px;
+      align-items: center;
+    }
+    .score-group {
+      display: flex;
+      gap: 5px;
+    }
+    .score-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.5);
+      background: transparent;
+    }
+    .score-dot.won { background: currentColor; border-color: currentColor; }
+    #p1-score .score-dot { color: #00ccff; }
+    #p2-score .score-dot { color: #ff4444; }
+    #score-separator {
+      color: rgba(255, 255, 255, 0.5);
+      font-size: 16px;
+      font-weight: bold;
+    }
+
+    /* Alert message */
+    #alert-message {
+      position: absolute;
+      top: 60px;
+      left: 50%;
+      transform: translateX(-50%);
+      color: white;
+      font-size: 24px;
+      font-weight: bold;
+      text-shadow: 0 0 10px rgba(255, 255, 255, 0.5);
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    }
+    #alert-message.visible { opacity: 1; }
+
+    /* Countdown */
+    #countdown {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      color: white;
+      font-size: 80px;
+      font-weight: bold;
+      text-shadow: 0 0 30px rgba(255, 255, 255, 0.8);
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+    #countdown.visible { opacity: 1; }
+
+    /* Title screen */
+    #title-screen {
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0, 0, 0, 0.7);
+      pointer-events: auto;
+    }
+    #title-screen h1 {
+      font-size: 64px;
+      color: #00ccff;
+      text-shadow: 0 0 30px rgba(0, 200, 255, 0.6), 0 0 60px rgba(0, 200, 255, 0.3);
+      margin-bottom: 40px;
+      letter-spacing: 8px;
+    }
+    #title-screen .controls-info {
+      display: flex;
+      gap: 60px;
+      margin-bottom: 40px;
+    }
+    #title-screen .player-controls {
+      text-align: center;
+      color: rgba(255, 255, 255, 0.8);
+      font-size: 14px;
+      line-height: 1.8;
+    }
+    #title-screen .player-controls h3 {
+      font-size: 18px;
+      margin-bottom: 10px;
+    }
+    .p1-color { color: #00ccff; }
+    .p2-color { color: #ff4444; }
+    #title-screen .start-prompt {
+      color: white;
+      font-size: 22px;
+      animation: pulse 1.5s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+
+    /* Game over screen */
+    #gameover-screen {
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0, 0, 0, 0.7);
+      pointer-events: auto;
+    }
+    #gameover-screen h1 {
+      font-size: 52px;
+      text-shadow: 0 0 30px currentColor;
+      margin-bottom: 20px;
+    }
+    #gameover-screen .restart-prompt {
+      color: white;
+      font-size: 22px;
+      margin-top: 20px;
+      animation: pulse 1.5s ease-in-out infinite;
+    }
+
+    /* Difficulty select screen */
+    #difficulty-screen {
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0, 0, 0, 0.8);
+      pointer-events: auto;
+    }
+    #difficulty-screen h2 {
+      font-size: 36px;
+      color: #fff;
+      margin-bottom: 12px;
+      letter-spacing: 3px;
+      text-shadow: 0 0 15px rgba(255, 255, 255, 0.3);
+    }
+    #difficulty-screen .subtitle {
+      color: rgba(255, 255, 255, 0.5);
+      font-size: 14px;
+      margin-bottom: 35px;
+    }
+    .diff-buttons {
+      display: flex;
+      gap: 20px;
+    }
+    .diff-btn {
+      padding: 20px 36px;
+      border: 2px solid rgba(255, 255, 255, 0.2);
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.05);
+      color: white;
+      font-size: 18px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      text-align: center;
+      pointer-events: auto;
+      font-family: inherit;
+    }
+    .diff-btn:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 8px 25px rgba(0, 0, 0, 0.4);
+    }
+    .diff-btn .diff-desc {
+      display: block;
+      font-size: 11px;
+      font-weight: normal;
+      color: rgba(255, 255, 255, 0.5);
+      margin-top: 8px;
+    }
+    .diff-btn[data-difficulty="beginner"] {
+      border-color: #44cc44;
+      text-shadow: 0 0 10px rgba(68, 204, 68, 0.5);
+    }
+    .diff-btn[data-difficulty="beginner"]:hover {
+      background: rgba(68, 204, 68, 0.15);
+      border-color: #66ff66;
+    }
+    .diff-btn[data-difficulty="intermediate"] {
+      border-color: #ffaa00;
+      text-shadow: 0 0 10px rgba(255, 170, 0, 0.5);
+    }
+    .diff-btn[data-difficulty="intermediate"]:hover {
+      background: rgba(255, 170, 0, 0.15);
+      border-color: #ffcc44;
+    }
+    .diff-btn[data-difficulty="advanced"] {
+      border-color: #ff3333;
+      text-shadow: 0 0 10px rgba(255, 51, 51, 0.5);
+    }
+    .diff-btn[data-difficulty="advanced"]:hover {
+      background: rgba(255, 51, 51, 0.15);
+      border-color: #ff6666;
+    }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+  <div id="ui-overlay">
+    <!-- Health bars -->
+    <div id="p1-health-container" class="health-bar-container">
+      <span class="health-bar-label">P1</span>
+      <div id="p1-health-fill" class="health-bar-fill"></div>
+    </div>
+    <div id="p2-health-container" class="health-bar-container">
+      <span class="health-bar-label">AI</span>
+      <div id="p2-health-fill" class="health-bar-fill"></div>
+    </div>
+
+    <!-- Round score -->
+    <div id="round-score">
+      <div id="p1-score" class="score-group">
+        <div class="score-dot"></div>
+        <div class="score-dot"></div>
+        <div class="score-dot"></div>
+      </div>
+      <span id="score-separator">VS</span>
+      <div id="p2-score" class="score-group">
+        <div class="score-dot"></div>
+        <div class="score-dot"></div>
+        <div class="score-dot"></div>
+      </div>
+    </div>
+
+    <!-- Alert -->
+    <div id="alert-message"></div>
+
+    <!-- Countdown -->
+    <div id="countdown"></div>
+
+    <!-- Title screen -->
+    <div id="title-screen">
+      <h1>ASTRAL ARENA</h1>
+      <div class="controls-info">
+        <div class="player-controls">
+          <h3 class="p1-color">YOUR CONTROLS</h3>
+          <div>Move: Arrow Keys</div>
+          <div>Attack: Z &nbsp; Heavy: X (hold)</div>
+          <div>Jump: SPACE &nbsp; Dash: C</div>
+          <div>Ground Pound: Down + Z (in air)</div>
+        </div>
+      </div>
+      <div class="start-prompt">Press SPACE to start</div>
+    </div>
+
+    <!-- Difficulty select screen -->
+    <div id="difficulty-screen" class="hidden">
+      <h2>SELECT AI DIFFICULTY</h2>
+      <div class="subtitle">You are Player 1 (Blue) vs AI (Red)</div>
+      <div class="diff-buttons">
+        <button class="diff-btn" data-difficulty="beginner">
+          BEGINNER
+          <span class="diff-desc">Passive AI<br>Rarely attacks<br>Slow reactions</span>
+        </button>
+        <button class="diff-btn" data-difficulty="intermediate">
+          INTERMEDIATE
+          <span class="diff-desc">Balanced offense<br>Uses combos<br>Dodges sometimes</span>
+        </button>
+        <button class="diff-btn" data-difficulty="advanced">
+          ADVANCED
+          <span class="diff-desc">Relentless aggression<br>All moves unlocked<br>Smart positioning</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Game Over screen -->
+    <div id="gameover-screen">
+      <h1 id="winner-text"></h1>
+      <div class="restart-prompt">Press SPACE to restart</div>
+    </div>
+  </div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
